@@ -8,7 +8,8 @@
   var SLOT = {
     weapon: '武器', offhand: '副手', head: '头部', chest: '上装', hands: '手套',
     legs: '下装', feet: '鞋', ring: '戒指', earrings: '耳环',
-    'spirit-stone': '灵石', socks: '袜子', eyes: '眼部', face: '脸部'
+    'spirit-stone': '灵石', socks: '袜子', eyes: '眼部', face: '脸部',
+    specialWing: '特效翅膀', honor: '勋章', specialRing: '特效戒指'
   };
   var TYPE = {
     equipment: '装备', puzzle: '拼图', consumable: '消耗品', material: '材料',
@@ -37,7 +38,8 @@
   };
   var RK = { field: '野外', boss: '领主', dungeon: '副本' };
   var POOL = {
-    equip: '装备', potion: '药剂', puzzle13: '拼图', '随机方块': '随机方块',
+    equip: '装备', potion: '药剂', puzzle13: '拼图 Lv1-3', puzzle46: '拼图 Lv4-6', puzzle79: '拼图 Lv7-9',
+    '随机方块': '随机方块',
     jinzita_armor: '金字塔·护甲', jinzita_weapon: '金字塔·武器',
     kamiao_armor: '卡喵·护甲', shelong_armor: '蛇龙·护甲', shelong_weapon: '蛇龙·武器',
     xuanwu_armor: '玄武·护甲', xuanwu_weapon: '玄武·武器'
@@ -45,6 +47,7 @@
   var BANDS = [['1-20', 1, 20], ['21-40', 21, 40], ['41-60', 41, 60], ['61-80', 61, 80], ['81-100', 81, 100]];
   var ARMOR = ['head', 'chest', 'hands', 'legs', 'feet'];
   var ACC = ['ring', 'earrings', 'spirit-stone', 'socks', 'eyes', 'face'];
+  var EFFECTS = ['specialWing', 'honor', 'specialRing'];
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -262,7 +265,7 @@
     mon: [{ id: '', label: '全部区服' }].concat(D.regions.map(function (r) { return { id: r.id, label: r.n }; })),
     equip: [
       { id: '', label: '全部' }, { id: 'weapon', label: '武器' }, { id: 'offhand', label: '副手' },
-      { id: 'armor', label: '防具' }, { id: 'acc', label: '饰品' }
+      { id: 'armor', label: '防具' }, { id: 'acc', label: '饰品' }, { id: 'effect', label: '特效' }
     ],
     item: [{ id: '', label: '全部类型' },
       { id: 'consumable', label: '消耗品' }, { id: 'material', label: '材料' },
@@ -286,6 +289,8 @@
         slotCount(ARMOR).map(function (x) { return { id: x[0], label: x[1] }; }));
       if (S.g1 === 'acc') return [{ id: '', label: '全部部位' }].concat(
         slotCount(ACC).map(function (x) { return { id: x[0], label: x[1] }; }));
+      if (S.g1 === 'effect') return [{ id: '', label: '全部部位' }].concat(
+        slotCount(EFFECTS).map(function (x) { return { id: x[0], label: x[1] }; }));
       return [];
     }
     if (S.tab === 'mon') {
@@ -351,6 +356,7 @@
       if (S.g1 === 'offhand' && ss.indexOf('offhand') < 0) return false;
       if (S.g1 === 'armor' && !ss.some(function (s) { return ARMOR.indexOf(s) >= 0; })) return false;
       if (S.g1 === 'acc' && !ss.some(function (s) { return ACC.indexOf(s) >= 0; })) return false;
+      if (S.g1 === 'effect' && !ss.some(function (s) { return EFFECTS.indexOf(s) >= 0; })) return false;
       if (S.g2) {
         if (S.g1 === 'weapon' || S.g1 === 'offhand') { if (o.wt !== S.g2) return false; }
         else if (ss.indexOf(S.g2) < 0) return false;
@@ -642,7 +648,18 @@
     return (e.name || e.type || '效果') + (e.chance != null ? '（' + pct(e.chance) + '）' : '');
   }
   function effSection(eff) {
-    if (!eff || !eff.length) return '';
+    if (!eff) return '';
+    if (!eff.length && typeof eff === 'object') {
+      // 2026-12-03：挑战宝箱这类「开箱」道具，effects 是单个对象而不是数组
+      if (eff.type === 'weightedPack') {
+        var keyNm = eff.keyItemId ? ((itemById[eff.keyItemId] || {}).n || eff.keyItemId) : '无';
+        var line = '▸ 开启消耗：' + esc(keyNm) + ' ×' + (eff.keyCount || 1) +
+          (eff.allowDiscountKey ? '（也可用折扣钥匙）' : '');
+        return sec('开箱', '<div class="desc" style="margin-bottom:6px">' + line + '</div>');
+      }
+      return '';
+    }
+    if (!eff.length) return '';
     return sec('特殊效果', eff.map(function (e) {
       return '<div class="desc" style="margin-bottom:6px">▸ ' + esc(effLine(e)) + '</div>';
     }).join(''));
@@ -733,6 +750,8 @@
         ['职业限制', (o.cls || []).map(function (c) { return CLS[c] || c; }).join('/')],
         ['卖价', o.sell ? num2(o.sell) + ' 金' : null],
         ['堆叠上限', o.mx], ['冷却', o.cd ? o.cd + ' 秒' : null],
+        ['交易', o.tl === 0 ? '不可交易' : (o.tl === 'a' ? '可交易（拍卖行/市场）' : null)],
+        ['有效期', o.dur ? (o.dur % 24 === 0 ? o.dur / 24 + ' 天' : o.dur + ' 小时') : null],
         ['仅制作可得', o.craft ? '是' : null]
       ])) +
         (o.d ? sec('说明', '<div class="desc">' + esc(o.d) + '</div>') : '') +
@@ -787,6 +806,11 @@
       body = sec('基础', kv([['区服', o.rn], ['区域类型', RK[o.rk] || o.rk],
       ['等级段', (o.lo || '?') + '~' + (o.hi || '?')],
       ['每波只数', (o.smin || 1) + '~' + (o.smax || 4)], ['怪物种类', (MONS_OF[o.id] || []).length]])) +
+        (o.waves ? sec('固定波次（' + o.waves.length + ' 波，停战或团灭从第 1 波重来）',
+          '<table><thead><tr><th>波次</th><th>出场怪物</th></tr></thead><tbody>' +
+          o.waves.map(function (w) {
+            return '<tr><td class="n">第 ' + w.w + ' 波</td><td>' + esc(w.t || '—') + '</td></tr>';
+          }).join('') + '</tbody></table>') : '') +
         sec('怪物', (MONS_OF[o.id] || []).map(function (mid) {
           var m = monById[mid] || {};
           return linkRow('mon', mid, m.n || mid, 'Lv' + (m.lv || '?') + ' · 经验 ' + num2(m.exp), m.img);

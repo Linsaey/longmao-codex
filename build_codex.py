@@ -7,8 +7,9 @@ import json, io, os, collections, datetime
 from PIL import Image
 
 SRC_DATA = os.environ.get("CODEX_DATA") or r"C:\Temp\g5data"
-SRC_IMG = r"C:\Temp\imgcache"
-IDX = r"C:\Temp\imgindex.json"
+SRC_IMG = os.environ.get("CODEX_IMG") or r"C:\Temp\imgcache"
+IDX = os.environ.get("CODEX_IDX") or r"C:\Temp\imgindex.json"
+SRC_NAME = os.environ.get("CODEX_SRC") or "106.14.162.38:8080"
 OUT = r"E:\Software Development\Software Development\longmao-codex"
 IMGDIR = os.path.join(OUT, "img")
 
@@ -138,14 +139,26 @@ for m in monsters:
     })
 
 # ---------- 5. 地图 / 区服 ----------
+try:
+    WAVES = collections.defaultdict(list)
+    for w in L("dungeon_waves"):
+        WAVES[w.get("mapId")].append({"w": w.get("wave"), "t": w.get("monsters")})
+    for v in WAVES.values():
+        v.sort(key=lambda x: x["w"] or 0)
+except Exception:
+    WAVES = {}
+
 MAPS = []
 for m in maps:
     r = region_by_id.get(m.get("regionId"), {})
-    MAPS.append({"id": m["id"], "n": m.get("name"), "r": m.get("regionId"),
-                 "rn": r.get("name"), "rk": r.get("kind"),
-                 "lo": m.get("levelMin"), "hi": m.get("levelMax"),
-                 "smin": m.get("spawnMin"), "smax": m.get("spawnMax"),
-                 "mons": mon_by_map.get(m["id"], [])})
+    o = {"id": m["id"], "n": m.get("name"), "r": m.get("regionId"),
+         "rn": r.get("name"), "rk": r.get("kind"),
+         "lo": m.get("levelMin"), "hi": m.get("levelMax"),
+         "smin": m.get("spawnMin"), "smax": m.get("spawnMax"),
+         "mons": mon_by_map.get(m["id"], [])}
+    if WAVES.get(m["id"]):
+        o["waves"] = WAVES[m["id"]]
+    MAPS.append(o)
 
 # ---------- 6. 物品 ----------
 ITEMS = []
@@ -159,7 +172,8 @@ for i in items:
          "set": i.get("setId"), "rare": 1 if i.get("rare") else 0,
          "mx": i.get("maxStack"), "cd": i.get("cooldown"), "pt": i.get("potionType"),
          "pz": i.get("puzzleStat"), "pzl": i.get("puzzleLevel"),
-         "bk": i.get("blockStat"), "craft": 1 if i.get("craftOnly") else 0}
+         "bk": i.get("blockStat"), "craft": 1 if i.get("craftOnly") else 0,
+         "pg": i.get("equipPage"), "tl": i.get("tradeLimit"), "dur": i.get("durationHours")}
     src = item_src.get(i["id"])
     if src:
         o["src"] = src[:12]
@@ -310,7 +324,7 @@ except Exception as e:
     print("印章表缺失，跳过:", e)
 
 DATA = {
-    "meta": {"builtAt": datetime.date.today().isoformat(), "src": "106.14.162.38:8080",
+    "meta": {"builtAt": datetime.date.today().isoformat(), "src": SRC_NAME,
              "n": {"m": len(MONS), "i": len(ITEMS), "s": len(SKILLS),
                    "set": len(SETS), "map": len(MAPS), "b": len(BUFFS)}},
     "regions": [{"id": r["id"], "n": r.get("name"), "k": r.get("kind")} for r in regions],
