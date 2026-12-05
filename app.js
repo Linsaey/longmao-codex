@@ -8,9 +8,11 @@
   var SLOT = {
     weapon: '武器', offhand: '副手', head: '头部', chest: '上装', hands: '手套',
     legs: '下装', feet: '鞋', ring: '戒指', earrings: '耳环',
-    'spirit-stone': '灵石', socks: '袜子', eyes: '眼部', face: '脸部',
+    'spirit-stone': '灵石', socks: '袜子', eyes: '眼部', face: '脸部', cape: '披风',
     specialWing: '特效翅膀', honor: '勋章', specialRing: '特效戒指'
   };
+  // 12-05 新增：翅膀变换券（voucher）与特效三类子类名，避免详情里露出英文原值
+  var SUB = { voucher: '兑换券', 'special-wing': '特效翅膀', 'special-ring': '特效戒指', 'special-medal': '勋章' };
   var TYPE = {
     equipment: '装备', puzzle: '拼图', consumable: '消耗品', material: '材料',
     puzzleBlock: '拼图块', special: '特殊', puzzleTicket: '拼图券'
@@ -46,7 +48,7 @@
   };
   var BANDS = [['1-20', 1, 20], ['21-40', 21, 40], ['41-60', 41, 60], ['61-80', 61, 80], ['81-100', 81, 100]];
   var ARMOR = ['head', 'chest', 'hands', 'legs', 'feet'];
-  var ACC = ['ring', 'earrings', 'spirit-stone', 'socks', 'eyes', 'face'];
+  var ACC = ['ring', 'earrings', 'spirit-stone', 'socks', 'eyes', 'face', 'cape'];
   var EFFECTS = ['specialWing', 'honor', 'specialRing'];
 
   function esc(s) {
@@ -645,6 +647,9 @@
       }).join(' / ');
       return '技能伤害 +' + pct(e.value) + (sn ? '（限 ' + sn + '）' : '');
     }
+    // 2026-12-05：两种翅膀变换券的效果类型，客户端只给类型名，这里翻成人话
+    if (e.type === 'wingRandomChange') return '把穿戴中的翅膀随机变换成同等级另一种（天使 / 恶魔 / 千机 / 七彩蝴蝶等概率，可能随机到当前类型）';
+    if (e.type === 'wingPickChange') return '把穿戴中的翅膀变换成指定的同等级翅膀（天使 / 恶魔 / 千机 / 七彩蝴蝶，不能选当前类型）';
     return (e.name || e.type || '效果') + (e.chance != null ? '（' + pct(e.chance) + '）' : '');
   }
   function effSection(eff) {
@@ -745,7 +750,7 @@
         });
       }
       body = sec('基础', kv([
-        ['类型', TYPE[o.t] || o.t], ['子类', o.st], ['槽位', slotNames(o) || null],
+        ['类型', TYPE[o.t] || o.t], ['子类', SUB[o.st] || o.st], ['槽位', slotNames(o) || null],
         ['武器类型', o.wt], ['需求等级', o.req && o.req.level],
         ['职业限制', (o.cls || []).map(function (c) { return CLS[c] || c; }).join('/')],
         ['卖价', o.sell ? num2(o.sell) + ' 金' : null],
